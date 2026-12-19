@@ -14,112 +14,112 @@ const MENU_ITEMS = [
 
 export default function DashboardLayout() {
   const { user, logout } = useAuth();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
-  const allowedMenu = MENU_ITEMS.filter((item) => item.roles.includes(user.vai_tro));
-  const closeMenu = () => setMenuOpen(false);
+  const allowedMenu = MENU_ITEMS.filter((item) => item.roles.includes(user?.vai_tro));
+  const closeMobile = () => setMobileOpen(false);
+  const avatarChar = (user?.ho_ten || user?.email || 'U').charAt(0).toUpperCase();
 
   return (
-    <div className="dashboard-wrapper">
-      {/* Thanh tiêu đề chỉ hiện trên điện thoại */}
-      <header className="mobile-header">
+    <div className="app-shell">
+      <header className="mobile-topbar">
         <button
           type="button"
-          className="menu-btn"
-          onClick={() => setMenuOpen(true)}
+          className="collapse-btn"
+          onClick={() => setMobileOpen(true)}
           aria-label="Mở menu"
         >
           ☰
         </button>
-        <strong>Quản Lý Phòng Máy</strong>
-        <span style={{ fontSize: 12, opacity: 0.85 }}>{user?.vai_tro}</span>
+        <strong style={{ fontSize: 15 }}>Lab Manager</strong>
+        <span style={{ fontSize: 12, opacity: 0.8 }}>{user?.vai_tro}</span>
       </header>
 
-      {/* Lớp nền mờ khi mở Sidebar trên điện thoại */}
       <div
-        className={`sidebar-overlay ${menuOpen ? 'open' : ''}`}
-        onClick={closeMenu}
+        className={`sidebar-backdrop ${mobileOpen ? 'mobile-open' : ''}`}
+        onClick={closeMobile}
       />
 
-      {/* Sidebar */}
-      <aside className={`sidebar ${menuOpen ? 'open' : ''}`}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <h3 style={{ margin: 0, color: '#fff' }}>Lab Manager</h3>
-          {menuOpen && (
-            <button
-              type="button"
-              onClick={closeMenu}
-              aria-label="Đóng menu"
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: '#fff',
-                fontSize: 22,
-                lineHeight: 1,
-                cursor: 'pointer',
-              }}
-            >
-              ×
-            </button>
-          )}
-        </div>
-
-        <div style={{ fontSize: 13, color: '#94a3b8', marginBottom: 20 }}>
-          <div>{user.ho_ten}</div>
-          <div>
-            Vai trò: <strong>{user.vai_tro}</strong>
+      <aside
+        className={`glass-sidebar ${collapsed ? 'collapsed' : ''} ${
+          mobileOpen ? 'mobile-open' : ''
+        }`}
+      >
+        <div className="sidebar-header">
+          <div className="brand-box">
+            <div className="brand-icon">💻</div>
+            <span className="brand-text">Lab Manager</span>
           </div>
+
+          <button
+            type="button"
+            className="collapse-btn"
+            onClick={() =>
+              window.innerWidth <= 768
+                ? closeMobile()
+                : setCollapsed((prev) => !prev)
+            }
+            title={collapsed ? 'Mở rộng' : 'Thu gọn'}
+          >
+            {mobileOpen ? '×' : collapsed ? '»' : '«'}
+          </button>
         </div>
 
-        <nav style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
+        <nav className="sidebar-nav">
           {allowedMenu.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
-              onClick={closeMenu}
-              style={({ isActive }) => ({
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                padding: '10px 12px',
-                borderRadius: 6,
-                textDecoration: 'none',
-                color: '#fff',
-                background: isActive ? '#334155' : 'transparent',
-              })}
+              onClick={closeMobile}
+              className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+              title={label}
             >
               <Icon size={18} />
-              <span>{label}</span>
+              <span className="nav-label">{label}</span>
             </NavLink>
           ))}
         </nav>
 
-        <button
-          type="button"
-          onClick={() => {
-            closeMenu();
-            logout();
-          }}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 8,
-            padding: 10,
-            marginTop: 16,
-            cursor: 'pointer',
-            background: '#ef4444',
-            color: '#fff',
-            border: 'none',
-            borderRadius: 6,
-          }}
-        >
-          <LogOut size={16} /> Đăng xuất
-        </button>
+        <div className="sidebar-footer">
+          <div className="user-pill">
+            <div className="user-avatar">{avatarChar}</div>
+            <div
+              className="user-meta"
+              style={{ overflow: 'hidden' }}
+            >
+              <div
+                style={{
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: '#fff',
+                  whiteSpace: 'nowrap',
+                  textOverflow: 'ellipsis',
+                  overflow: 'hidden',
+                }}
+              >
+                {user?.ho_ten || 'Người dùng'}
+              </div>
+              <div style={{ fontSize: 11, color: '#94a3b8' }}>{user?.vai_tro}</div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="logout-btn"
+            onClick={() => {
+              closeMobile();
+              logout();
+            }}
+            title="Đăng xuất"
+          >
+            <LogOut size={16} />
+            <span className="logout-text">Đăng xuất</span>
+          </button>
+        </div>
       </aside>
 
-      {/* Nội dung chính */}
-      <main className="main-content">
+      <main className="app-main">
         <Outlet />
       </main>
     </div>
