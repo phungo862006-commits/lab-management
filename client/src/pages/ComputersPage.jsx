@@ -1,0 +1,116 @@
+import { useEffect, useState } from 'react';
+import api from '../api/axios';
+import { useAuth } from '../context/AuthContext';
+
+const STATUS_BADGE = {
+  BINH_THUONG: { text: 'Bình thường', bg: '#dcfce7', color: '#166534' },
+  OPEN: { text: 'Mới báo hỏng', bg: '#fee2e2', color: '#991b1b' },
+  IN_PROGRESS: { text: 'Đang sửa', bg: '#fef9c3', color: '#854d0e' },
+  ESCALATED_FINANCE: { text: 'Chờ Tài vụ', bg: '#ffedd5', color: '#9a3412' },
+  WAITING_PARTS: { text: 'Chờ linh kiện', bg: '#e0e7ff', color: '#3730a3' },
+  FIXED_PENDING_CONFIRM: { text: 'Chờ GV xác nhận', bg: '#dbeafe', color: '#1e40af' },
+};
+
+export default function ComputersPage() {
+  const { user } = useAuth();
+  const [phongList, setPhongList] = useState([]);
+  const [mayList, setMayList] = useState([]);
+  const [maPhongLoc, setMaPhongLoc] = useState('');
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+
+  const loadData = async (maPhong = maPhongLoc) => {
+    try {
+      const [phRes, mtRes] = await Promise.all([
+        api.get('/catalog/phong'),
+        api.get('/catalog/may-tinh', { params: maPhong ? { ma_phong: maPhong } : {} }),
+      ]);
+      setPhongList(phRes.data);
+      setMayList(mtRes.data);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Lỗi tải danh sách máy tính.');
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, [maPhongLoc]);
+
+  const handleReportFault = async (may) => {
+    const moTa = window.prompt(`Nhập mô tả lỗi cho máy ${may.so_hieu_may} (${may.ten_phong}):`);
+    if (!moTa || !moTa.trim()) return;
+    setError('');
+    setMessage('');
+    try {
+      await api.post('/tickets', { ma_may: may.ma_may, mo_ta_loi: moTa.trim() });
+      setMessage(`Đã tạo phiếu báo hỏng cho máy ${may.so_hieu_may}.`);
+      await loadData();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Không thể tạo phiếu.');
+    }
+  };
+
+  const handleAddNote = async (may) => {
+    const ghiChu = window.prompt(`Máy ${may.so_hieu_may} đang có phiếu #${may.ma_phieu_dang_mo}. Nhập ghi chú bổ sung:`);
+    if (!ghiChu || !ghiChu.trim()) return;
+    setError('');
+    setMessage('');
+    try {
+      await api.post(`/tickets/${may.ma_phieu_dang_mo}/ghi-chu`, { ghi_chu: ghiChu.trim() });
+      setMessage(`Đã thêm ghi chú vào phiếu #${may.ma_phieu_dang_mo}.`);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Không thể thêm ghi chú.');
+    }
+  };
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+        <h2 style={{ margin: 0 }}>Phòng & Máy tính</h2>
+        <select value={maPhongLoc} onChange={(e) => setMaPhongLoc(e.target.value)} style={{ padding: 8 }}>
+          <option value="">Tất cả phòng</option>
+          {phongList.map((p) => (
+            <option key={p.ma_phong} value={p.ma_phong}>{p.ten_phong}</option>
+          ))}
+        </select>
+      </div>
+
+      {message && <div style={{ color: '#166534', marginBottom: 12 }}>{message}</div>}
+      {error && <div style={{ color: '#c62828', marginBottom: 12 }}>{error}</div>}
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 }}>
+        {mayList.map((m) => {
+          const badge = STATUS_BADGE[m.trang_thai_hien_tai] || { text: m.trang_thai_hien_tai, bg: '#e2e8f0', color: '#334155' };
+          return (
+            <div key={m.ma_may} style={{ background: '#fff', padding: 14, borderRadius: 8, border: '1px solid #e2e8f0', opacity: m.dang_hoat_dong ? 1 : 0.6 }}>
+              <div style={{ fontWeight: 'bold', fontSize: 16 }}>{m.so_hieu_may}</div>
+              <div style={{ fontSize: 13, color: '#64748b', marginBottom: 8 }}>{m.ten_phong}</div>
+
+              {!m.dang_hoat_dong ? (
+                <span style={{ ...pillStyle, background: '#cbd5e1', color: '#334155' }}>Đã thanh lý / Khóa</span>
+              ) : (
+                <span style={{ ...pillStyle, background: badge.bg, color: badge.color }}>{badge.text}</span>
+              )}
+
+              {user.vai_tro === 'TEACHER' && m.dang_hoat_dong && (
+                <div style={{ marginTop: 12 }}>
+                  {m.trang_thai_hien_tai === 'BINH_THUONG' ? (
+                    <button onClick={() => handleReportFault(m)} style={{ width: '100%', padding: 6, cursor: 'pointer' }}>
+                      Báo hỏng
+                    </button>
+                  ) : (
+                    <button onClick={() => handleAddNote(m)} style={{ width: '100%', padding: 6, cursor: 'pointer' }}>
+                      Thêm ghi chú (#{m.ma_phieu_dang_mo})
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+const pillStyle = { display: 'inline-block', padding: '4px 8px', borderRadius: 12, fontSize: 12, fontWeight: 600 };
