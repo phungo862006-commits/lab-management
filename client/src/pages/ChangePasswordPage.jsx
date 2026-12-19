@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import api from '../api/axios';
+import { useToast } from '../context/ToastContext';
 
 export default function ChangePasswordPage() {
+  const { showToast } = useToast();
   const [matKhauCu, setMatKhauCu] = useState('');
   const [matKhauMoi, setMatKhauMoi] = useState('');
   const [xacNhan, setXacNhan] = useState('');
@@ -14,7 +16,10 @@ export default function ChangePasswordPage() {
     setMessage('');
 
     if (matKhauMoi !== xacNhan) {
-      return setError('Xác nhận mật khẩu mới không khớp.');
+      const msg = 'Xác nhận mật khẩu mới không khớp.';
+      setError(msg);
+      showToast(msg, 'error');
+      return;
     }
 
     try {
@@ -22,12 +27,16 @@ export default function ChangePasswordPage() {
         mat_khau_cu: matKhauCu,
         mat_khau_moi: matKhauMoi,
       });
-      setMessage(data.message);
+      const successMsg = data.message || 'Đổi mật khẩu thành công!';
+      setMessage(successMsg);
+      showToast('Đổi mật khẩu thành công!', 'success');
       setMatKhauCu('');
       setMatKhauMoi('');
       setXacNhan('');
     } catch (err) {
-      setError(err.response?.data?.message || 'Đổi mật khẩu thất bại.');
+      const errMsg = err.response?.data?.message || 'Đổi mật khẩu thất bại';
+      setError(errMsg);
+      showToast(errMsg, 'error');
     }
   };
 

@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
 import LoginPage from './pages/LoginPage';
 import DashboardLayout from './pages/DashboardLayout';
 import CatalogPage from './pages/CatalogPage';
@@ -19,49 +20,51 @@ function ProtectedRoute({ children, roles }) {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route
-            path="/"
-            element={
-              <ProtectedRoute>
-                <DashboardLayout />
-              </ProtectedRoute>
-            }
-          >
-            <Route index element={<Navigate to="/tickets" replace />} />
-            <Route path="tickets" element={<TicketsPage />} />
-            <Route path="may-tinh" element={<ComputersPage />} />
+    <ToastProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
             <Route
-              path="danh-muc"
+              path="/"
               element={
-                <ProtectedRoute roles={['ADMIN']}>
-                  <CatalogPage />
+                <ProtectedRoute>
+                  <DashboardLayout />
                 </ProtectedRoute>
               }
-            />
-            <Route
-              path="tai-khoan"
-              element={
-                <ProtectedRoute roles={['ADMIN', 'ENGINEER']}>
-                  <UsersPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="thong-ke"
-              element={
-                <ProtectedRoute roles={['ADMIN', 'FINANCE', 'ENGINEER']}>
-                  <StatsPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route path="doi-mat-khau" element={<ChangePasswordPage />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+            >
+              <Route index element={<Navigate to="/tickets" replace />} />
+              <Route path="tickets" element={<TicketsPage />} />
+              <Route path="may-tinh" element={<ComputersPage />} />
+              <Route
+                path="danh-muc"
+                element={
+                  <ProtectedRoute roles={['ADMIN']}>
+                    <CatalogPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="tai-khoan"
+                element={
+                  <ProtectedRoute roles={['ADMIN', 'ENGINEER']}>
+                    <UsersPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="thong-ke"
+                element={
+                  <ProtectedRoute roles={['ADMIN', 'FINANCE', 'ENGINEER']}>
+                    <StatsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="doi-mat-khau" element={<ChangePasswordPage />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </ToastProvider>
   );
 }
