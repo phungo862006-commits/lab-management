@@ -660,3 +660,9 @@ code {
     padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+@media (max-width: 768px) {
+  .glass-sidebar.mobile-open {
+    border: 2px solid #22c55e !important;
+  }
+}
