@@ -39,7 +39,7 @@ export default function ComputersPage() {
   };
 
   useEffect(() => {
-    loadData();
+    loadData(maPhongLoc);
   }, [maPhongLoc]);
 
   const openReportModal = (may) => {
@@ -60,7 +60,7 @@ export default function ComputersPage() {
           const successMsg = `Đã tạo phiếu báo hỏng cho máy ${may.so_hieu_may}.`;
           setMessage(successMsg);
           showToast(successMsg, 'success');
-          await loadData();
+          await loadData(maPhongLoc);
         } catch (err) {
           const errMsg = err.response?.data?.message || 'Không thể tạo phiếu.';
           setError(errMsg);
@@ -101,12 +101,18 @@ export default function ComputersPage() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-        <h2 style={{ margin: 0 }}>Phòng & Máy tính</h2>
-        <select value={maPhongLoc} onChange={(e) => setMaPhongLoc(e.target.value)} style={{ padding: 8 }}>
+      <div className="page-header">
+        <h2 className="page-title">Phòng & Máy tính</h2>
+        <select
+          className="select"
+          value={maPhongLoc}
+          onChange={(e) => setMaPhongLoc(e.target.value)}
+        >
           <option value="">Tất cả phòng</option>
           {phongList.map((p) => (
-            <option key={p.ma_phong} value={p.ma_phong}>{p.ten_phong}</option>
+            <option key={p.ma_phong} value={p.ma_phong}>
+              {p.ten_phong}
+            </option>
           ))}
         </select>
       </div>
@@ -114,37 +120,52 @@ export default function ComputersPage() {
       {message && <div style={{ color: '#166534', marginBottom: 12 }}>{message}</div>}
       {error && <div style={{ color: '#c62828', marginBottom: 12 }}>{error}</div>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 }}>
+      <div className="computer-grid">
         {mayList.map((m) => {
-          const badge = STATUS_BADGE[m.trang_thai_hien_tai] || { text: m.trang_thai_hien_tai, bg: '#e2e8f0', color: '#334155' };
+          const badge = STATUS_BADGE[m.trang_thai_hien_tai] || {
+            text: m.trang_thai_hien_tai,
+            bg: '#e2e8f0',
+            color: '#334155',
+          };
+          const isBroken = m.ma_phieu_dang_mo != null;
+
           return (
             <div
               key={m.ma_may}
-              style={{
-                background: '#fff',
-                padding: 14,
-                borderRadius: 8,
-                border: '1px solid #e2e8f0',
-                opacity: m.dang_hoat_dong ? 1 : 0.6,
-              }}
+              className={`computer-card${isBroken ? ' is-broken' : ''}`}
+              style={{ opacity: m.dang_hoat_dong ? 1 : 0.6 }}
             >
               <div style={{ fontWeight: 'bold', fontSize: 16 }}>{m.so_hieu_may}</div>
               <div style={{ fontSize: 13, color: '#64748b', marginBottom: 8 }}>{m.ten_phong}</div>
 
               {!m.dang_hoat_dong ? (
-                <span style={{ ...pillStyle, background: '#cbd5e1', color: '#334155' }}>Đã thanh lý / Khóa</span>
+                <span style={{ ...pillStyle, background: '#cbd5e1', color: '#334155' }}>
+                  Đã thanh lý / Khóa
+                </span>
               ) : (
-                <span style={{ ...pillStyle, background: badge.bg, color: badge.color }}>{badge.text}</span>
+                <span style={{ ...pillStyle, background: badge.bg, color: badge.color }}>
+                  {badge.text}
+                </span>
               )}
 
               {user.vai_tro === 'TEACHER' && m.dang_hoat_dong && (
                 <div style={{ marginTop: 12 }}>
                   {m.trang_thai_hien_tai === 'BINH_THUONG' ? (
-                    <button onClick={() => openReportModal(m)} style={{ width: '100%', padding: 6, cursor: 'pointer' }}>
+                    <button
+                      type="button"
+                      className="btn btn-danger"
+                      onClick={() => openReportModal(m)}
+                      style={{ width: '100%' }}
+                    >
                       Báo hỏng
                     </button>
                   ) : (
-                    <button onClick={() => openNoteModal(m)} style={{ width: '100%', padding: 6, cursor: 'pointer' }}>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => openNoteModal(m)}
+                      style={{ width: '100%' }}
+                    >
                       Thêm ghi chú (#{m.ma_phieu_dang_mo})
                     </button>
                   )}
@@ -170,4 +191,10 @@ export default function ComputersPage() {
   );
 }
 
-const pillStyle = { display: 'inline-block', padding: '4px 8px', borderRadius: 12, fontSize: 12, fontWeight: 600 };
+const pillStyle = {
+  display: 'inline-block',
+  padding: '4px 8px',
+  borderRadius: 12,
+  fontSize: 12,
+  fontWeight: 600,
+};

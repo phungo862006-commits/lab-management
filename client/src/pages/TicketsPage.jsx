@@ -4,6 +4,16 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import InputModal from '../components/InputModal';
 
+const STATUS_BADGE = {
+  OPEN: 'badge-open',
+  IN_PROGRESS: 'badge-progress',
+  ESCALATED_FINANCE: 'badge-warning',
+  WAITING_PARTS: 'badge-info',
+  FIXED_PENDING_CONFIRM: 'badge-pending',
+  COMPLETED: 'badge-success',
+  CLOSED_UNREPAIRABLE: 'badge-danger',
+};
+
 export default function TicketsPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
@@ -38,8 +48,11 @@ export default function TicketsPage() {
   };
 
   useEffect(() => {
-    loadTickets();
-    if (user.vai_tro === 'ENGINEER') {
+    loadTickets(statusFilter);
+  }, [statusFilter]);
+
+  useEffect(() => {
+    if (user?.vai_tro === 'ENGINEER') {
       api
         .get('/users')
         .then((res) => {
@@ -47,13 +60,13 @@ export default function TicketsPage() {
         })
         .catch(() => {});
     }
-  }, [statusFilter]);
+  }, [user?.vai_tro]);
 
   const runAction = async (fn, successMsg = 'Thao tác thành công!') => {
     setError('');
     try {
       await fn();
-      await loadTickets();
+      await loadTickets(statusFilter);
       if (selected) await loadDetail(selected.ma_phieu);
       showToast(successMsg, 'success');
     } catch (err) {
@@ -62,6 +75,18 @@ export default function TicketsPage() {
       showToast(errMsg, 'error');
       throw err;
     }
+  };
+
+  const handleAssignTicket = async (ticketId, staffId = null) => {
+    const parsedId = staffId ? Number(staffId) : null;
+    await runAction(
+      () =>
+        api.patch(`/tickets/${ticketId}/nhan-viec`, {
+          ma_nhan_vien: parsedId,
+          nguoi_sua_id: parsedId || undefined,
+        }),
+      parsedId ? 'Đã giao việc cho nhân viên và gửi thông báo.' : 'Đã tiếp nhận phiếu.'
+    ).catch(() => {});
   };
 
   const openEscalateFinanceModal = () => {
@@ -188,9 +213,13 @@ export default function TicketsPage() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-        <h2 style={{ margin: 0 }}>Phiếu báo hỏng</h2>
-        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ padding: 8 }}>
+      <div className="page-header">
+        <h2 className="page-title">Phiếu báo hỏng</h2>
+        <select
+          className="select"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+        >
           <option value="">Tất cả trạng thái</option>
           <option value="OPEN">OPEN</option>
           <option value="IN_PROGRESS">IN_PROGRESS</option>
@@ -204,50 +233,86 @@ export default function TicketsPage() {
 
       {error && <div style={{ color: '#c62828', marginBottom: 12 }}>{error}</div>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.2fr', gap: 16, alignItems: 'start' }}>
-        {/* CỘT TRÁI: DANH SÁCH PHIẾU */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {tickets.length === 0 && <div style={{ color: '#64748b' }}>Chưa có phiếu nào.</div>}
-          {tickets.map((t) => (
-            <div
-              key={t.ma_phieu}
-              onClick={() => loadDetail(t.ma_phieu)}
-              style={{
-                background: '#fff',
-                padding: 12,
-                borderRadius: 8,
-                cursor: 'pointer',
-                border: selected?.ma_phieu === t.ma_phieu ? '2px solid #2563eb' : '1px solid #e2e8f0',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <strong>
-                  #{t.ma_phieu} - {t.so_hieu_may} ({t.ten_phong})
-                </strong>
-                <span style={{ fontSize: 12, fontWeight: 600, color: '#1d4ed8' }}>{t.trang_thai}</span>
-              </div>
-              <div style={{ fontSize: 13, marginTop: 4 }}>{t.mo_ta_loi}</div>
-              <div style={{ fontSize: 12, color: '#64748b', marginTop: 6 }}>
-                Hạn SLA: {new Date(t.han_xu_ly).toLocaleString('vi-VN')}
-                {t.so_lan_tu_choi > 0 && ` • Bị trả lại: ${t.so_lan_tu_choi} lần`}
-              </div>
-            </div>
-          ))}
+      <div style={{ display: 'grid', gridTemplateColumns: '1.15fr 1fr', gap: 16, alignItems: 'start' }}>
+        {/* CỘT TRÁI: BẢNG DANH SÁCH PHIẾU */}
+        <div className="card">
+          <div className="table-responsive">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Mã</th>
+                  <th>Máy / Phòng</th>
+                  <th>Mô tả lỗi</th>
+                  <th>Trạng thái</th>
+                  <th>Hạn SLA</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tickets.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} style={{ color: '#64748b', textAlign: 'center', padding: 20 }}>
+                      Chưa có phiếu nào.
+                    </td>
+                  </tr>
+                ) : (
+                  tickets.map((t) => (
+                    <tr
+                      key={t.ma_phieu}
+                      onClick={() => loadDetail(t.ma_phieu)}
+                      style={{
+                        cursor: 'pointer',
+                        background: selected?.ma_phieu === t.ma_phieu ? '#eff6ff' : undefined,
+                      }}
+                    >
+                      <td>
+                        <strong>#{t.ma_phieu}</strong>
+                      </td>
+                      <td>
+                        <div>
+                          <strong>{t.so_hieu_may}</strong>
+                        </div>
+                        <div style={{ fontSize: 12, color: '#64748b' }}>{t.ten_phong}</div>
+                      </td>
+                      <td>
+                        <div>{t.mo_ta_loi}</div>
+                        {t.so_lan_tu_choi > 0 && (
+                          <div style={{ fontSize: 12, color: '#dc2626' }}>
+                            Bị trả lại: {t.so_lan_tu_choi} lần
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        <span className={`badge ${STATUS_BADGE[t.trang_thai] || ''}`}>
+                          {t.trang_thai}
+                        </span>
+                      </td>
+                      <td style={{ fontSize: 12, color: '#64748b', whiteSpace: 'nowrap' }}>
+                        {new Date(t.han_xu_ly).toLocaleString('vi-VN')}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
 
         {/* CỘT PHẢI: CHI TIẾT & THAO TÁC */}
         {selected ? (
-          <div style={{ background: '#fff', padding: 16, borderRadius: 8, border: '1px solid #e2e8f0' }}>
-            <h3 style={{ marginTop: 0 }}>
-              Phiếu #{selected.ma_phieu} — {selected.so_hieu_may} ({selected.ten_phong})
-            </h3>
-            <p>
-              <strong>Trạng thái:</strong> {selected.trang_thai}
-            </p>
+          <div className="card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+              <h3 style={{ marginTop: 0, marginBottom: 8 }}>
+                Phiếu #{selected.ma_phieu} — {selected.so_hieu_may} ({selected.ten_phong})
+              </h3>
+              <span className={`badge ${STATUS_BADGE[selected.trang_thai] || ''}`}>
+                {selected.trang_thai}
+              </span>
+            </div>
+
             <p>
               <strong>Mô tả lỗi:</strong> {selected.mo_ta_loi}
             </p>
-            <p>
+            <p style={{ marginTop: 6 }}>
               <strong>Hạn SLA:</strong> {new Date(selected.han_xu_ly).toLocaleString('vi-VN')}
             </p>
 
@@ -260,53 +325,71 @@ export default function TicketsPage() {
                 margin: '16px 0',
                 padding: 12,
                 background: '#f8fafc',
-                borderRadius: 6,
+                borderRadius: 8,
               }}
             >
               {/* ENGINEER: Nhận / Giao việc */}
-              {user.vai_tro === 'ENGINEER' && ['OPEN', 'IN_PROGRESS'].includes(selected.trang_thai) && (
-                <>
-                  <select value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
-                    <option value="">Tự nhận sửa</option>
+              {user.vai_tro === 'ENGINEER' && selected.trang_thai === 'OPEN' && (
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <select
+                    className="select"
+                    value={assigneeId}
+                    onChange={(e) => setAssigneeId(e.target.value)}
+                  >
+                    <option value="">-- Tự nhận xử lý --</option>
                     {staffList.map((s) => (
                       <option key={s.ma_nguoi_dung} value={s.ma_nguoi_dung}>
-                        Giao: {s.ho_ten}
+                        Giao cho: {s.ho_ten}
                       </option>
                     ))}
                   </select>
                   <button
-                    onClick={() =>
-                      runAction(
-                        () =>
-                          api.patch(`/tickets/${selected.ma_phieu}/nhan-viec`, {
-                            nguoi_sua_id: assigneeId ? Number(assigneeId) : undefined,
-                          }),
-                        'Đã cập nhật phân công phiếu.'
-                      ).catch(() => {})
-                    }
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => handleAssignTicket(selected.ma_phieu, assigneeId || null)}
                   >
-                    Nhận / Giao việc
+                    {assigneeId ? 'Giao việc' : 'Nhận việc'}
                   </button>
-                  <button onClick={openEscalateFinanceModal}>Đẩy lên Tài vụ</button>
-                </>
+                </div>
+              )}
+
+              {user.vai_tro === 'ENGINEER' && ['OPEN', 'IN_PROGRESS'].includes(selected.trang_thai) && (
+                <button type="button" className="btn btn-warning" onClick={openEscalateFinanceModal}>
+                  Đẩy lên Tài vụ
+                </button>
               )}
 
               {/* ENGINEER / STAFF: Báo đã sửa xong */}
               {['ENGINEER', 'STAFF'].includes(user.vai_tro) && selected.trang_thai === 'IN_PROGRESS' && (
-                <button onClick={openRepairDoneModal}>Đã sửa xong</button>
+                <button type="button" className="btn btn-success" onClick={openRepairDoneModal}>
+                  Đã sửa xong
+                </button>
               )}
 
               {/* FINANCE: Duyệt mua linh kiện / Có hàng / Thanh lý */}
               {user.vai_tro === 'FINANCE' && selected.trang_thai === 'ESCALATED_FINANCE' && (
-                <button onClick={() => openFinanceActionModal('APPROVE_PARTS')}>Duyệt mua linh kiện</button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => openFinanceActionModal('APPROVE_PARTS')}
+                >
+                  Duyệt mua linh kiện
+                </button>
               )}
               {user.vai_tro === 'FINANCE' && selected.trang_thai === 'WAITING_PARTS' && (
-                <button onClick={() => openFinanceActionModal('PARTS_ARRIVED')}>Đã có linh kiện (Chuyển sửa)</button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => openFinanceActionModal('PARTS_ARRIVED')}
+                >
+                  Đã có linh kiện (Chuyển sửa)
+                </button>
               )}
               {user.vai_tro === 'FINANCE' && ['ESCALATED_FINANCE', 'WAITING_PARTS'].includes(selected.trang_thai) && (
                 <button
+                  type="button"
+                  className="btn btn-danger"
                   onClick={() => openFinanceActionModal('UNREPAIRABLE')}
-                  style={{ background: '#dc2626', color: '#fff', border: 'none', padding: '6px 10px', borderRadius: 4 }}
                 >
                   Chốt thanh lý máy
                 </button>
@@ -316,14 +399,16 @@ export default function TicketsPage() {
               {user.vai_tro === 'TEACHER' && selected.trang_thai === 'FIXED_PENDING_CONFIRM' && (
                 <>
                   <button
+                    type="button"
+                    className="btn btn-success"
                     onClick={() => openConfirmFixModal('CONFIRM')}
-                    style={{ background: '#16a34a', color: '#fff', border: 'none', padding: '6px 10px', borderRadius: 4 }}
                   >
                     Xác nhận đã ổn
                   </button>
                   <button
+                    type="button"
+                    className="btn btn-danger"
                     onClick={() => openConfirmFixModal('REJECT_FIX')}
-                    style={{ background: '#dc2626', color: '#fff', border: 'none', padding: '6px 10px', borderRadius: 4 }}
                   >
                     Vẫn lỗi (Trả lại)
                   </button>
@@ -332,13 +417,15 @@ export default function TicketsPage() {
 
               {/* Thêm ghi chú chung khi phiếu chưa đóng */}
               {!['COMPLETED', 'CLOSED_UNREPAIRABLE'].includes(selected.trang_thai) && (
-                <button onClick={openAddNoteModal}>+ Ghi chú</button>
+                <button type="button" className="btn" onClick={openAddNoteModal}>
+                  + Ghi chú
+                </button>
               )}
             </div>
 
             {/* NHẬT KÝ PHIẾU */}
-            <h4>Nhật ký xử lý</h4>
-            <ul style={{ paddingLeft: 18, fontSize: 14 }}>
+            <h4 style={{ marginTop: 0 }}>Nhật ký xử lý</h4>
+            <ul style={{ paddingLeft: 18, fontSize: 14, marginBottom: 0 }}>
               {selected.nhat_ky?.map((nk) => (
                 <li key={nk.ma_nhat_ky} style={{ marginBottom: 6 }}>
                   <strong>{nk.hanh_dong}</strong> — {nk.ho_ten || 'Hệ thống (Cron)'}{' '}
@@ -355,7 +442,7 @@ export default function TicketsPage() {
             </ul>
           </div>
         ) : (
-          <div style={{ background: '#fff', padding: 24, borderRadius: 8, border: '1px solid #e2e8f0', color: '#64748b' }}>
+          <div className="card" style={{ padding: 24, color: '#64748b' }}>
             Chọn một phiếu bên trái để xem chi tiết và thao tác.
           </div>
         )}

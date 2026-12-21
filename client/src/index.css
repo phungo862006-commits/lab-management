@@ -300,6 +300,12 @@ code {
   -webkit-overflow-scrolling: touch;
 }
 
+/* Ẩn nút reveal/clear mặc định của Edge trên mọi kích thước màn hình */
+.pw-no-reveal::-ms-reveal,
+.pw-no-reveal::-ms-clear {
+  display: none;
+}
+
 /* 4. Chế độ Điện thoại (<= 768px): Ẩn hẳn sidebar để nội dung rộng 100% */
 @media (max-width: 768px) {
   .app-shell {
@@ -344,5 +350,222 @@ code {
 
   .app-main {
     padding: 14px;
+  }
+
+  /* ===== BỘ UI DÙNG CHUNG (CARD, BUTTON, FORM, TABLE, BADGE) ===== */
+
+  /* Tiêu đề trang + thanh lọc/nút hành động */
+  .page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .page-title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  .page-subtitle {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: #64748b;
+  }
+
+  /* Khung Card trắng sạch */
+  .card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 18px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    margin-bottom: 18px;
+  }
+
+  .card-title {
+    margin: 0 0 14px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #0f172a;
+  }
+
+  /* Form & Input đồng bộ */
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+
+  .input,
+  .select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: #0f172a;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+
+  .input:focus,
+  .select:focus {
+    border-color: #4f46e5;
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+  }
+
+  /* Nút bấm (Buttons) */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 9px 16px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity 0.15s, background 0.15s;
+    white-space: nowrap;
+  }
+
+  .btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .btn-primary { background: #4f46e5; color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: #4338ca; }
+
+  .btn-success { background: #16a34a; color: #fff; }
+  .btn-success:hover:not(:disabled) { background: #15803d; }
+
+  .btn-warning { background: #d97706; color: #fff; }
+  .btn-warning:hover:not(:disabled) { background: #b45309; }
+
+  .btn-danger  { background: #dc2626; color: #fff; }
+  .btn-danger:hover:not(:disabled) { background: #b91c1c; }
+
+  .btn-ghost {
+    background: #fff;
+    border-color: #cbd5e1;
+    color: #334155;
+  }
+  .btn-ghost:hover:not(:disabled) { background: #f8fafc; }
+
+  .btn-sm {
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+
+  /* Bảng dữ liệu chuẩn */
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+
+  .data-table th {
+    text-align: left;
+    padding: 11px 12px;
+    background: #f8fafc;
+    color: #475569;
+    font-weight: 600;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    border-bottom: 1px solid #e2e8f0;
+    white-space: nowrap;
+  }
+
+  .data-table td {
+    padding: 12px;
+    border-bottom: 1px solid #f1f5f9;
+    color: #0f172a;
+    vertical-align: middle;
+  }
+
+  .data-table tbody tr:hover {
+    background: #f8fafc;
+  }
+
+  /* Badge trạng thái (7 trạng thái phiếu + trạng thái máy) */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .badge-ok       { background: #dcfce7; color: #166534; } /* Bình thường / COMPLETED */
+  .badge-open     { background: #fee2e2; color: #991b1b; } /* OPEN */
+  .badge-progress { background: #dbeafe; color: #1e40af; } /* IN_PROGRESS */
+  .badge-finance  { background: #fef3c7; color: #92400e; } /* ESCALATED_FINANCE */
+  .badge-parts    { background: #f3e8ff; color: #6b21a8; } /* WAITING_PARTS */
+  .badge-confirm  { background: #e0f2fe; color: #075985; } /* FIXED_PENDING_CONFIRM */
+  .badge-closed   { background: #f1f5f9; color: #475569; } /* CLOSED_UNREPAIRABLE */
+
+  /* Lưới máy tính cho ComputersPage (tối ưu cho Giáo viên trên điện thoại) */
+  .computer-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 14px;
+  }
+
+  .computer-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-top: 4px solid #16a34a; /* Mặc định xanh: Bình thường */
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+  }
+
+  .computer-card.is-broken {
+    border-top-color: #dc2626; /* Đỏ khi đang có phiếu mở */
+  }
+
+  /* Lưới thẻ thống kê cho StatsPage */
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+
+  .stat-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 16px;
+  }
+
+  .stat-label {
+    font-size: 12px;
+    color: #64748b;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+
+  .stat-value {
+    font-size: 28px;
+    font-weight: 700;
+    color: #0f172a;
+    margin-top: 6px;
   }
 }

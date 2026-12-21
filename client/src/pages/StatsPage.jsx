@@ -6,7 +6,8 @@ export default function StatsPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    api.get('/stats/overview')
+    api
+      .get('/stats/overview')
       .then((res) => setData(res.data))
       .catch((err) => setError(err.response?.data?.message || 'Lỗi tải thống kê.'));
   }, []);
@@ -25,40 +26,48 @@ export default function StatsPage() {
 
   return (
     <div>
-      <h2 style={{ marginTop: 0 }}>Thống kê tổng quan</h2>
+      <div className="page-header">
+        <h2 className="page-title">Thống kê tổng quan</h2>
+      </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12, marginBottom: 24 }}>
+      <div className="stat-grid" style={{ marginBottom: 24 }}>
         {cards.map((c) => (
-          <div key={c.label} style={{ background: '#fff', padding: 16, borderRadius: 8, border: '1px solid #e2e8f0' }}>
-            <div style={{ fontSize: 13, color: '#64748b' }}>{c.label}</div>
-            <div style={{ fontSize: 28, fontWeight: 'bold', color: c.color, marginTop: 4 }}>{c.value}</div>
+          <div key={c.label} className="stat-card">
+            <div className="stat-label">{c.label}</div>
+            <div className="stat-value" style={{ color: c.color }}>
+              {c.value}
+            </div>
           </div>
         ))}
       </div>
 
-      <div style={{ background: '#fff', padding: 16, borderRadius: 8, border: '1px solid #e2e8f0' }}>
+      <div className="card">
         <h3 style={{ marginTop: 0 }}>Top 5 máy hay hỏng nhất</h3>
         {top_may_hong.length === 0 ? (
           <div style={{ color: '#64748b' }}>Chưa có dữ liệu.</div>
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ background: '#f1f5f9', textAlign: 'left' }}>
-                <th style={{ padding: 10 }}>Số hiệu máy</th>
-                <th style={{ padding: 10 }}>Phòng</th>
-                <th style={{ padding: 10 }}>Số lần báo hỏng</th>
-              </tr>
-            </thead>
-            <tbody>
-              {top_may_hong.map((m, idx) => (
-                <tr key={idx} style={{ borderTop: '1px solid #e2e8f0' }}>
-                  <td style={{ padding: 10 }}><strong>{m.so_hieu_may}</strong></td>
-                  <td style={{ padding: 10 }}>{m.ten_phong}</td>
-                  <td style={{ padding: 10 }}>{m.so_lan_hong}</td>
+          <div className="table-responsive">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Số hiệu máy</th>
+                  <th>Phòng</th>
+                  <th>Số lần báo hỏng</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {top_may_hong.map((m, idx) => (
+                  <tr key={m.ma_may ?? `${m.so_hieu_may}-${idx}`}>
+                    <td>
+                      <strong>{m.so_hieu_may}</strong>
+                    </td>
+                    <td>{m.ten_phong}</td>
+                    <td>{m.so_lan_hong}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import api from '../api/axios';
 import { useToast } from '../context/ToastContext';
+import PasswordStrengthInput from '../components/PasswordStrengthInput';
 
 export default function ChangePasswordPage() {
   const { showToast } = useToast();
@@ -52,13 +53,11 @@ export default function ChangePasswordPage() {
           required
           style={{ padding: 10 }}
         />
-        <input
-          type="password"
-          placeholder="Mật khẩu mới (ít nhất 6 ký tự)"
+        <PasswordStrengthInput
           value={matKhauMoi}
-          onChange={(e) => setMatKhauMoi(e.target.value)}
+          onChange={setMatKhauMoi}
+          placeholder="Mật khẩu mới (8–64 ký tự ASCII)"
           required
-          style={{ padding: 10 }}
         />
         <input
           type="password"
