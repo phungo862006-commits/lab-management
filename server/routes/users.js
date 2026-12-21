@@ -2,6 +2,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../db');
 const { authMiddleware, requireRoles } = require('../middleware/auth');
+const { validatePassword } = require('../utils/password');
 
 const router = express.Router();
 router.use(authMiddleware, requireRoles('ADMIN', 'ENGINEER'));
@@ -40,6 +41,11 @@ router.post('/', async (req, res) => {
   const { ho_ten, email, mat_khau, vai_tro, ma_co_so } = req.body;
   if (!ho_ten || !email || !mat_khau || !vai_tro) {
     return res.status(400).json({ message: 'Thiếu thông tin bắt buộc.' });
+  }
+
+  const passwordError = validatePassword(mat_khau);
+  if (passwordError) {
+    return res.status(400).json({ message: passwordError });
   }
 
   let targetRole = vai_tro;

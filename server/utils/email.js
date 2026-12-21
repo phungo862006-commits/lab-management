@@ -1,44 +1,83 @@
+const nodemailer = require('nodemailer');
 const db = require('../db');
 
-// Gửi email bất đồng bộ (không throw lỗi làm sập luồng chính)
-function sendEmailAsync({ to, subject, html }) {
-  const recipients = (Array.isArray(to) ? to : [to]).filter(Boolean);
+let transporter = null;
+let cachedAuthKey = '';
+
+function getTransporter() {
+  const user = process.env.GMAIL_USER;
+  const pass = process.env.GMAIL_APP_PASSWORD;
+
+  if (!user || !pass) {
+    return null;
+  }
+
+  const authKey = `${user}:${pass}`;
+  if (!transporter || cachedAuthKey !== authKey) {
+    transporter = nodemailer.createTransport({
+      host: 'smtp.gmail.com',
+      port: 465,
+      secure: true,
+      auth: { user, pass },
+    });
+    cachedAuthKey = authKey;
+  }
+
+  return transporter;
+}
+
+function buildFallbackText(html = '') {
+  return String(html)
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Gửi email bất đồng bộ (fire-and-forget), nhận 1 email hoặc mảng email.
+ * Không throw lỗi để tránh làm sập luồng chính.
+ */
+function sendEmailAsync({ to, subject, text, html }) {
+  const recipients = [...new Set((Array.isArray(to) ? to : [to]).map((e) => e && String(e).trim()).filter(Boolean))];
   if (recipients.length === 0) return;
 
-  // Chế độ test local khi chưa có API key
-  if (!process.env.RESEND_API_KEY) {
-    console.log(`[EMAIL MOCK] To: ${recipients.join(', ')} | Subject: ${subject}`);
+  const client = getTransporter();
+  const plainText = text || buildFallbackText(html);
+
+  if (!client) {
+    console.log(`[MOCK EMAIL] To: ${recipients.join(', ')} | Subject: ${subject}\n${plainText}`);
     return;
   }
 
-  fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from: process.env.EMAIL_FROM || 'Lab Manager <onboarding@resend.dev>',
-      to: recipients,
+  client
+    .sendMail({
+      from: `"Lab Manager" <${process.env.GMAIL_USER}>`,
+      to: recipients.join(', '),
       subject,
+      text: plainText,
       html,
-    }),
-  })
-    .then(async (res) => {
-      if (!res.ok) {
-        console.error('[EMAIL ERROR]', res.status, await res.text());
-      }
     })
-    .catch((err) => console.error('[EMAIL NETWORK ERROR]', err.message));
+    .catch((err) => {
+      console.error('[EMAIL ERROR]', err.message);
+    });
 }
 
-// Helper lấy danh sách email theo vai trò (và cơ sở nếu cần)
+/**
+ * Lấy danh sách email đang hoạt động theo vai trò (và cơ sở nếu có).
+ */
 async function getEmailsByRole(vaiTro, maCoSo = null) {
-  const sql = maCoSo
-    ? `SELECT email FROM nguoi_dung WHERE vai_tro = $1 AND ma_co_so = $2 AND dang_hoat_dong = TRUE`
-    : `SELECT email FROM nguoi_dung WHERE vai_tro = $1 AND dang_hoat_dong = TRUE`;
-  const { rows } = await db.query(sql, maCoSo ? [vaiTro, maCoSo] : [vaiTro]);
-  return rows.map((r) => r.email);
+  const params = [vaiTro];
+  let sql = `SELECT email FROM nguoi_dung WHERE vai_tro = $1 AND dang_hoat_dong = TRUE`;
+
+  if (maCoSo != null) {
+    params.push(maCoSo);
+    sql += ` AND ma_co_so = $2`;
+  }
+
+  const queryFn = typeof db.query === 'function' ? db.query.bind(db) : db.pool.query.bind(db.pool);
+  const { rows } = await queryFn(sql, params);
+  return [...new Set(rows.map((r) => r.email).filter(Boolean))];
 }
 
 module.exports = { sendEmailAsync, getEmailsByRole };

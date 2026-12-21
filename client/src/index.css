@@ -1,23 +1,31 @@
 /* 1. Khóa theme sáng cho nội dung chính để không bị lỗi chữ trắng / input đen trên điện thoại */
 :root {
   color-scheme: light;
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   color: #0f172a;
   background-color: #f1f5f9;
 }
 
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
 body {
   margin: 0;
+  min-height: 100%;
   background-color: #f1f5f9;
   color: #0f172a;
+  -webkit-text-size-adjust: 100%;
 }
 
 #root {
   width: 100%;
-  min-height: 100svh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  box-sizing: border-box;
   text-align: left;
 }
 
@@ -42,7 +50,7 @@ h1 {
 
 h2 {
   font-size: 22px;
-  line-height: 120%;
+  line-height: 1.2;
   letter-spacing: -0.2px;
   margin: 0 0 8px;
 }
@@ -67,7 +75,7 @@ code,
 
 code {
   font-size: 14px;
-  line-height: 135%;
+  line-height: 1.35;
   padding: 3px 6px;
   background: #e2e8f0;
 }
@@ -76,6 +84,7 @@ code {
 .app-shell {
   display: flex;
   min-height: 100dvh;
+  width: 100%;
   background: #f1f5f9;
 }
 
@@ -89,7 +98,7 @@ code {
   width: 248px;
   flex-shrink: 0;
   border-radius: 20px;
-  background: rgba(15, 23, 42, 0.92);
+  background: rgba(15, 23, 42, 0.94);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -99,9 +108,8 @@ code {
   flex-direction: column;
   overflow: hidden;
   padding: 16px 12px;
-  box-sizing: border-box;
   transition: width 0.25s ease, transform 0.25s ease;
-  z-index: 50;
+  z-index: 60;
 }
 
 /* Trạng thái thu gọn thành thanh icon mini */
@@ -178,6 +186,7 @@ code {
   width: 100%;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   padding-right: 2px;
 }
 
@@ -366,7 +375,6 @@ code {
 .input,
 .select {
   width: 100%;
-  box-sizing: border-box;
   padding: 9px 12px;
   border-radius: 8px;
   border: 1px solid #cbd5e1;
@@ -403,24 +411,46 @@ code {
   cursor: not-allowed;
 }
 
-.btn-primary { background: #4f46e5; color: #fff; }
-.btn-primary:hover:not(:disabled) { background: #4338ca; }
+.btn-primary {
+  background: #4f46e5;
+  color: #fff;
+}
+.btn-primary:hover:not(:disabled) {
+  background: #4338ca;
+}
 
-.btn-success { background: #16a34a; color: #fff; }
-.btn-success:hover:not(:disabled) { background: #15803d; }
+.btn-success {
+  background: #16a34a;
+  color: #fff;
+}
+.btn-success:hover:not(:disabled) {
+  background: #15803d;
+}
 
-.btn-warning { background: #d97706; color: #fff; }
-.btn-warning:hover:not(:disabled) { background: #b45309; }
+.btn-warning {
+  background: #d97706;
+  color: #fff;
+}
+.btn-warning:hover:not(:disabled) {
+  background: #b45309;
+}
 
-.btn-danger  { background: #dc2626; color: #fff; }
-.btn-danger:hover:not(:disabled) { background: #b91c1c; }
+.btn-danger {
+  background: #dc2626;
+  color: #fff;
+}
+.btn-danger:hover:not(:disabled) {
+  background: #b91c1c;
+}
 
 .btn-ghost {
   background: #fff;
   border-color: #cbd5e1;
   color: #334155;
 }
-.btn-ghost:hover:not(:disabled) { background: #f8fafc; }
+.btn-ghost:hover:not(:disabled) {
+  background: #f8fafc;
+}
 
 .btn-sm {
   padding: 6px 10px;
@@ -467,13 +497,13 @@ code {
   white-space: nowrap;
 }
 
-.badge-ok       { background: #dcfce7; color: #166534; }
-.badge-open     { background: #fee2e2; color: #991b1b; }
+.badge-ok { background: #dcfce7; color: #166534; }
+.badge-open { background: #fee2e2; color: #991b1b; }
 .badge-progress { background: #dbeafe; color: #1e40af; }
-.badge-finance  { background: #fef3c7; color: #92400e; }
-.badge-parts    { background: #f3e8ff; color: #6b21a8; }
-.badge-confirm  { background: #e0f2fe; color: #075985; }
-.badge-closed   { background: #f1f5f9; color: #475569; }
+.badge-finance { background: #fef3c7; color: #92400e; }
+.badge-parts { background: #f3e8ff; color: #6b21a8; }
+.badge-confirm { background: #e0f2fe; color: #075985; }
+.badge-closed { background: #f1f5f9; color: #475569; }
 
 .computer-grid {
   display: grid;
@@ -547,18 +577,73 @@ code {
 
   .glass-sidebar {
     position: fixed;
-    top: 12px;
-    left: 12px;
-    height: calc(100dvh - 24px);
-    max-height: calc(100dvh - 24px);
-    bottom: auto;
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    left: 10px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    height: auto;
+    max-height: none;
     margin: 0;
-    width: 256px !important;
+    width: 256px;
+    max-width: calc(100vw - 20px);
+    padding: 12px 10px;
     transform: translateX(calc(-100% - 24px));
+    overscroll-behavior: contain;
+    z-index: 60;
+  }
+
+  .glass-sidebar.collapsed {
+    width: 256px;
+    align-items: stretch;
+  }
+
+  .glass-sidebar.collapsed .nav-item {
+    width: auto;
+    height: auto;
+    padding: 8px 12px;
+    justify-content: flex-start;
+    margin: 0;
+  }
+
+  .glass-sidebar.collapsed .nav-label,
+  .glass-sidebar.collapsed .brand-text,
+  .glass-sidebar.collapsed .user-meta,
+  .glass-sidebar.collapsed .logout-text {
+    display: initial;
+  }
+
+  .glass-sidebar.collapsed .user-pill {
+    justify-content: flex-start;
+  }
+
+  .glass-sidebar.collapsed .logout-btn {
+    width: auto;
+    height: auto;
+    padding: 8px 12px;
+    margin: 0;
   }
 
   .glass-sidebar.mobile-open {
     transform: translateX(0);
+  }
+
+  .glass-sidebar .sidebar-header {
+    padding-bottom: 10px;
+    margin-bottom: 8px;
+  }
+
+  .glass-sidebar .nav-item {
+    padding: 8px 12px;
+    font-size: 13.5px;
+  }
+
+  .glass-sidebar .sidebar-footer {
+    padding-top: 8px;
+    padding-bottom: 4px;
+    gap: 6px;
+  }
+
+  .glass-sidebar .logout-btn {
+    padding: 8px 12px;
   }
 
   .sidebar-backdrop.mobile-open {
@@ -567,7 +652,7 @@ code {
     inset: 0;
     background: rgba(15, 23, 42, 0.55);
     backdrop-filter: blur(2px);
-    z-index: 45;
+    z-index: 55;
   }
 
   .app-main {

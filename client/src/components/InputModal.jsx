@@ -14,53 +14,62 @@ export default function InputModal({
   const [value, setValue] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const inputRef = useRef(null);
+  const submittingRef = useRef(false);
 
-  // Reset ô nhập và tự focus mỗi khi mở Modal
   useEffect(() => {
-    if (isOpen) {
-      setValue('');
-      setSubmitting(false);
-      setTimeout(() => inputRef.current?.focus(), 50);
-    }
+    if (!isOpen) return;
+    setValue('');
+    setSubmitting(false);
+    submittingRef.current = false;
+    const timer = setTimeout(() => inputRef.current?.focus(), 50);
+    return () => clearTimeout(timer);
   }, [isOpen]);
 
-  // Đóng khi bấm phím Esc
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && !submitting) onClose();
+      if (e.key === 'Escape' && !submittingRef.current) onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, submitting, onClose]);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
   const handleConfirm = async (e) => {
     e.preventDefault();
+    if (submittingRef.current) return;
+
     const trimmed = value.trim();
     if (required && !trimmed) return;
 
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       await onSubmit(trimmed);
       onClose();
+    } catch {
+      // Lỗi đã được xử lý/toast ở trang gọi; giữ modal mở để người dùng sửa lại
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
 
   return (
     <div
-      onClick={() => !submitting && onClose()}
+      onClick={() => !submittingRef.current && onClose()}
       style={{
         position: 'fixed',
         inset: 0,
+        height: '100dvh',
         background: 'rgba(15, 23, 42, 0.5)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: 16,
+        padding: '16px calc(16px + env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px))',
+        overflowY: 'auto',
+        boxSizing: 'border-box',
         zIndex: 1000,
       }}
     >
@@ -71,7 +80,10 @@ export default function InputModal({
           borderRadius: 12,
           width: '100%',
           maxWidth: 440,
+          maxHeight: 'calc(100dvh - 32px)',
+          overflowY: 'auto',
           padding: 20,
+          boxSizing: 'border-box',
           boxShadow: '0 10px 25px rgba(0,0,0,0.2)',
         }}
       >
@@ -120,7 +132,7 @@ export default function InputModal({
                 borderRadius: 8,
                 border: '1px solid #cbd5e1',
                 background: '#fff',
-                cursor: 'pointer',
+                cursor: submitting ? 'not-allowed' : 'pointer',
               }}
             >
               Hủy

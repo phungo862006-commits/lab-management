@@ -3,6 +3,7 @@ const db = require('../db');
 const { authMiddleware, requireRoles } = require('../middleware/auth');
 const { addBusinessHours } = require('../utils/sla');
 const { sendEmailAsync, getEmailsByRole } = require('../utils/email');
+
 const router = express.Router();
 router.use(authMiddleware);
 
@@ -94,7 +95,7 @@ router.post('/', requireRoles('TEACHER'), async (req, res) => {
 
     // Chống IDOR: Kiểm tra máy có thuộc cơ sở của Giáo viên và còn hoạt động không
     const { rows: mayRows } = await client.query(
-      `SELECT m.ma_may, m.dang_hoat_dong, p.ma_co_so
+      `SELECT m.ma_may, m.so_hieu_may, m.dang_hoat_dong, p.ma_co_so, p.ten_phong
        FROM may_tinh m
        JOIN phong_thuc_hanh p ON m.ma_phong = p.ma_phong
        WHERE m.ma_may = $1`,
@@ -111,31 +112,37 @@ router.post('/', requireRoles('TEACHER'), async (req, res) => {
     }
 
     const hanXuLy = addBusinessHours(new Date(), 24);
+    const cleanDesc = mo_ta_loi.trim();
     const { rows: ticketRows } = await client.query(
       `INSERT INTO phieu_bao_hong (ma_may, nguoi_bao_id, mo_ta_loi, trang_thai, han_xu_ly)
        VALUES ($1, $2, $3, 'OPEN', $4)
        RETURNING *`,
-      [ma_may, req.user.ma_nguoi_dung, mo_ta_loi.trim(), hanXuLy]
+      [ma_may, req.user.ma_nguoi_dung, cleanDesc, hanXuLy]
     );
 
+    const createdTicket = ticketRows[0];
     await client.query(
       `INSERT INTO nhat_ky_phieu (ma_phieu, ma_nguoi_dung, hanh_dong, ghi_chu)
        VALUES ($1, $2, 'TAO_PHIEU', $3)`,
-      [ticketRows[0].ma_phieu, req.user.ma_nguoi_dung, mo_ta_loi.trim()]
+      [createdTicket.ma_phieu, req.user.ma_nguoi_dung, cleanDesc]
     );
 
     await client.query('COMMIT');
-    getEmailsByRole('ENGINEER', req.user.ma_co_so).then((emails) => {
-      sendEmailAsync({
-        to: emails,
-        subject: `[Báo hỏng #${ticketRows[0].ma_phieu}] Có máy tính mới báo hỏng`,
-        html: `<p>Giáo viên <b>${req.user.ho_ten}</b> vừa báo hỏng máy ID #${ma_may}.</p><p>Lỗi: ${mo_ta_loi}</p>`,
-      });
-    });
-    res.status(201).json(ticketRows[0]);
+
+    getEmailsByRole('ENGINEER', may.ma_co_so)
+      .then((emails) => {
+        sendEmailAsync({
+          to: emails,
+          subject: `[Báo hỏng] ${may.so_hieu_may} - ${may.ten_phong}`,
+          text: `Giáo viên ${req.user.ho_ten} vừa báo hỏng máy ${may.so_hieu_may} (${may.ten_phong}).\nMô tả lỗi: ${cleanDesc}\nVui lòng vào hệ thống để tiếp nhận hoặc giao cho nhân viên.`,
+          html: `<p>Giáo viên <b>${req.user.ho_ten}</b> vừa báo hỏng máy <b>${may.so_hieu_may}</b> (${may.ten_phong}).</p><p>Lỗi: ${cleanDesc}</p>`,
+        });
+      })
+      .catch((err) => console.error('[EMAIL LOOKUP ERROR]', err.message));
+
+    res.status(201).json(createdTicket);
   } catch (err) {
     await client.query('ROLLBACK');
-    // Bắt lỗi Partial Unique Index (máy đang có phiếu chưa đóng)
     if (err.code === '23505') {
       return res.status(409).json({
         message: 'Máy này đang có phiếu báo hỏng chưa đóng. Vui lòng thêm ghi chú vào phiếu hiện tại.',
@@ -174,7 +181,7 @@ router.post('/:id/ghi-chu', async (req, res) => {
 
 // 5. PATCH /api/tickets/:id/nhan-viec — ENGINEER nhận tự sửa hoặc giao cho STAFF
 router.patch('/:id/nhan-viec', requireRoles('ENGINEER'), async (req, res) => {
-  const nguoiSuaId = req.body.nguoi_sua_id || req.user.ma_nguoi_dung;
+  const targetAssigneeId = req.body?.nguoi_sua_id || req.body?.ma_nhan_vien || req.user.ma_nguoi_dung;
   const client = await db.pool.connect();
 
   try {
@@ -189,18 +196,25 @@ router.patch('/:id/nhan-viec', requireRoles('ENGINEER'), async (req, res) => {
       return res.status(400).json({ message: 'Chỉ có thể nhận/giao việc khi phiếu đang OPEN hoặc IN_PROGRESS.' });
     }
 
-    // Nếu giao cho STAFF thì phải kiểm tra STAFF thuộc cùng cơ sở và đang hoạt động
-    if (nguoiSuaId !== req.user.ma_nguoi_dung) {
+    let nguoiSuaId = req.user.ma_nguoi_dung;
+    let assignedStaff = null;
+    let logNote = `Kỹ sư ${req.user.ho_ten} tự tiếp nhận xử lý`;
+
+    if (Number(targetAssigneeId) !== Number(req.user.ma_nguoi_dung)) {
       const { rows: staffRows } = await client.query(
-        `SELECT ma_nguoi_dung FROM nguoi_dung
+        `SELECT ma_nguoi_dung, ho_ten, email
+         FROM nguoi_dung
          WHERE ma_nguoi_dung = $1 AND vai_tro = 'STAFF'
            AND ma_co_so = $2 AND dang_hoat_dong = TRUE`,
-        [nguoiSuaId, req.user.ma_co_so]
+        [targetAssigneeId, req.user.ma_co_so]
       );
       if (!staffRows[0]) {
         await client.query('ROLLBACK');
         return res.status(400).json({ message: 'STAFF không hợp lệ hoặc không thuộc cơ sở của bạn.' });
       }
+      assignedStaff = staffRows[0];
+      nguoiSuaId = assignedStaff.ma_nguoi_dung;
+      logNote = `Kỹ sư ${req.user.ho_ten} giao cho ${assignedStaff.ho_ten}`;
     }
 
     const { rows } = await client.query(
@@ -214,17 +228,31 @@ router.patch('/:id/nhan-viec', requireRoles('ENGINEER'), async (req, res) => {
     await client.query(
       `INSERT INTO nhat_ky_phieu (ma_phieu, ma_nguoi_dung, hanh_dong, ghi_chu)
        VALUES ($1, $2, 'NHAN_GIAO_VIEC', $3)`,
-      [ticket.ma_phieu, req.user.ma_nguoi_dung, `Giao xử lý cho ID #${nguoiSuaId}`]
+      [ticket.ma_phieu, req.user.ma_nguoi_dung, logNote]
     );
 
     await client.query('COMMIT');
-    db.query('SELECT email FROM nguoi_dung WHERE ma_nguoi_dung = $1', [ticket.nguoi_bao_id]).then(({ rows: emailRows }) => {
+
+    db.query('SELECT email FROM nguoi_dung WHERE ma_nguoi_dung = $1', [ticket.nguoi_bao_id])
+      .then(({ rows: emailRows }) => {
+        sendEmailAsync({
+          to: emailRows[0]?.email,
+          subject: `[Phiếu #${ticket.ma_phieu}] Đã tiếp nhận sửa chữa`,
+          text: `Phiếu báo hỏng máy ${ticket.so_hieu_may} (${ticket.ten_phong}) đã được chuyển sang trạng thái IN_PROGRESS.`,
+          html: `<p>Phiếu báo hỏng máy <b>${ticket.so_hieu_may}</b> (${ticket.ten_phong}) đã được chuyển sang trạng thái <b>IN_PROGRESS</b>.</p>`,
+        });
+      })
+      .catch((err) => console.error('[EMAIL LOOKUP ERROR]', err.message));
+
+    if (assignedStaff?.email) {
       sendEmailAsync({
-        to: emailRows[0]?.email,
-        subject: `[Phiếu #${ticket.ma_phieu}] Đã tiếp nhận sửa chữa`,
-        html: `<p>Phiếu báo hỏng máy <b>${ticket.so_hieu_may}</b> (${ticket.ten_phong}) đã được chuyển sang trạng thái <b>IN_PROGRESS</b>.</p>`,
+        to: assignedStaff.email,
+        subject: `[Giao việc] Sửa máy ${ticket.so_hieu_may} - ${ticket.ten_phong}`,
+        text: `Kỹ sư ${req.user.ho_ten} đã giao phiếu #${ticket.ma_phieu} cho bạn.\nMáy: ${ticket.so_hieu_may} (${ticket.ten_phong})\nLỗi: ${ticket.mo_ta_loi}`,
+        html: `<p>Kỹ sư <b>${req.user.ho_ten}</b> đã giao phiếu <b>#${ticket.ma_phieu}</b> cho bạn.</p><p>Máy: <b>${ticket.so_hieu_may}</b> (${ticket.ten_phong})<br/>Lỗi: ${ticket.mo_ta_loi}</p>`,
       });
-    });
+    }
+
     res.json(rows[0]);
   } catch (err) {
     await client.query('ROLLBACK');
@@ -266,13 +294,16 @@ router.patch('/:id/day-tai-vu', requireRoles('ENGINEER'), async (req, res) => {
     );
 
     await client.query('COMMIT');
-    getEmailsByRole('FINANCE').then((emails) => {
-      sendEmailAsync({
-        to: emails,
-        subject: `[Cần Tài vụ xử lý #${ticket.ma_phieu}] Kỹ sư đẩy phiếu lên`,
-        html: `<p>Máy <b>${ticket.so_hieu_may}</b> (${ticket.ten_phong}) cần Tài vụ xử lý.</p><p>Lý do: ${ghi_chu}</p>`,
-      });
-    });
+    getEmailsByRole('FINANCE')
+      .then((emails) => {
+        sendEmailAsync({
+          to: emails,
+          subject: `[Cần Tài vụ xử lý #${ticket.ma_phieu}] Kỹ sư đẩy phiếu lên`,
+          text: `Máy ${ticket.so_hieu_may} (${ticket.ten_phong}) cần Tài vụ xử lý.\nLý do: ${ghi_chu.trim()}`,
+          html: `<p>Máy <b>${ticket.so_hieu_may}</b> (${ticket.ten_phong}) cần Tài vụ xử lý.</p><p>Lý do: ${ghi_chu.trim()}</p>`,
+        });
+      })
+      .catch((err) => console.error('[EMAIL LOOKUP ERROR]', err.message));
     res.json(rows[0]);
   } catch (err) {
     await client.query('ROLLBACK');
@@ -284,7 +315,7 @@ router.patch('/:id/day-tai-vu', requireRoles('ENGINEER'), async (req, res) => {
 
 // 7. PATCH /api/tickets/:id/tai-vu — FINANCE duyệt mua linh kiện / báo có hàng / thanh lý
 router.patch('/:id/tai-vu', requireRoles('FINANCE'), async (req, res) => {
-  const { hanh_dong, ghi_chu } = req.body; // APPROVE_PARTS | PARTS_ARRIVED | UNREPAIRABLE
+  const { hanh_dong, ghi_chu } = req.body;
   if (!['APPROVE_PARTS', 'PARTS_ARRIVED', 'UNREPAIRABLE'].includes(hanh_dong)) {
     return res.status(400).json({ message: 'Hành động không hợp lệ.' });
   }
@@ -316,7 +347,6 @@ router.patch('/:id/tai-vu', requireRoles('FINANCE'), async (req, res) => {
       [nextStatus, ticket.ma_phieu]
     );
 
-    // Nếu chốt thanh lý -> khóa mềm máy tính luôn
     if (nextStatus === 'CLOSED_UNREPAIRABLE') {
       await client.query(
         'UPDATE may_tinh SET dang_hoat_dong = FALSE, ngay_cap_nhat = NOW() WHERE ma_may = $1',
@@ -386,7 +416,7 @@ router.patch('/:id/sua-xong', requireRoles('ENGINEER', 'STAFF'), async (req, res
 
 // 9. PATCH /api/tickets/:id/xac-nhan — TEACHER xác nhận ổn (COMPLETED) hoặc "Vẫn lỗi" (REJECT_FIX)
 router.patch('/:id/xac-nhan', requireRoles('TEACHER'), async (req, res) => {
-  const { hanh_dong, ghi_chu } = req.body; // CONFIRM | REJECT_FIX
+  const { hanh_dong, ghi_chu } = req.body;
   if (!['CONFIRM', 'REJECT_FIX'].includes(hanh_dong)) {
     return res.status(400).json({ message: 'Hành động phải là CONFIRM hoặc REJECT_FIX.' });
   }

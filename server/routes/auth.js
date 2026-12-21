@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../db');
 const { authMiddleware } = require('../middleware/auth');
+const { validatePassword } = require('../utils/password');
 
 const router = express.Router();
 
@@ -67,9 +68,12 @@ router.patch('/change-password', authMiddleware, async (req, res) => {
   if (!mat_khau_cu || !mat_khau_moi) {
     return res.status(400).json({ message: 'Vui lòng nhập đầy đủ mật khẩu cũ và mật khẩu mới.' });
   }
-  if (mat_khau_moi.length < 6) {
-    return res.status(400).json({ message: 'Mật khẩu mới phải có ít nhất 6 ký tự.' });
+
+  const passwordError = validatePassword(mat_khau_moi);
+  if (passwordError) {
+    return res.status(400).json({ message: passwordError });
   }
+
   if (mat_khau_cu === mat_khau_moi) {
     return res.status(400).json({ message: 'Mật khẩu mới không được trùng mật khẩu cũ.' });
   }

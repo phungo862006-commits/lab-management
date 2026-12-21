@@ -88,3 +88,24 @@ CREATE TABLE nhat_ky_phieu (
 CREATE UNIQUE INDEX idx_mot_phieu_mo_moi_may
 ON phieu_bao_hong (ma_may)
 WHERE trang_thai NOT IN ('COMPLETED', 'CLOSED_UNREPAIRABLE');
+
+-- 1. Tăng tốc lọc phiếu theo trạng thái và quét SLA trong Cron Job (chạy mỗi 5 phút)
+CREATE INDEX IF NOT EXISTS idx_phieu_trang_thai
+ON phieu_bao_hong (trang_thai);
+
+-- 2. Tăng tốc LEFT JOIN suy ra trạng thái máy ở ComputersPage và Top 5 máy hỏng ở StatsPage
+CREATE INDEX IF NOT EXISTS idx_phieu_ma_may
+ON phieu_bao_hong (ma_may);
+
+-- 3. Tăng tốc tải nhật ký khi mở chi tiết phiếu (GET /api/tickets/:id)
+CREATE INDEX IF NOT EXISTS idx_nhat_ky_ma_phieu
+ON nhat_ky_phieu (ma_phieu);
+
+-- 4. Tăng tốc JOIN chống IDOR (may_tinh -> phong_thuc_hanh) và lọc máy theo phòng
+CREATE INDEX IF NOT EXISTS idx_may_tinh_ma_phong
+ON may_tinh (ma_phong);
+
+-- 5. Tăng tốc getEmailsByRole (gửi Gmail) và kiểm tra giới hạn 3 STAFF hoạt động/cơ sở
+CREATE INDEX IF NOT EXISTS idx_nguoi_dung_role_coso_active
+ON nguoi_dung (vai_tro, ma_co_so)
+WHERE dang_hoat_dong = TRUE;
