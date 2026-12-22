@@ -14,10 +14,17 @@ function getTransporter() {
 
   const authKey = `${user}:${pass}`;
   if (!transporter || cachedAuthKey !== authKey) {
+    const port = Number(process.env.SMTP_PORT || 587);
+    const secure = port === 465;
+
     transporter = nodemailer.createTransport({
-      host: 'smtp.gmail.com',
-      port: 465,
-      secure: true,
+      host: process.env.SMTP_HOST || 'smtp.gmail.com',
+      port,
+      secure,
+      requireTLS: !secure,
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 15000,
       auth: { user, pass },
     });
     cachedAuthKey = authKey;
@@ -39,7 +46,13 @@ function buildFallbackText(html = '') {
  * Không throw lỗi để tránh làm sập luồng chính.
  */
 function sendEmailAsync({ to, subject, text, html }) {
-  const recipients = [...new Set((Array.isArray(to) ? to : [to]).map((e) => e && String(e).trim()).filter(Boolean))];
+  const recipients = [
+    ...new Set(
+      (Array.isArray(to) ? to : [to])
+        .map((e) => e && String(e).trim())
+        .filter(Boolean)
+    ),
+  ];
   if (recipients.length === 0) return;
 
   const client = getTransporter();
@@ -59,7 +72,11 @@ function sendEmailAsync({ to, subject, text, html }) {
       html,
     })
     .catch((err) => {
-      console.error('[EMAIL ERROR]', err.message);
+      console.error('[EMAIL ERROR]', err.message, {
+        code: err.code,
+        command: err.command,
+        responseCode: err.responseCode,
+      });
     });
 }
 
